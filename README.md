@@ -79,7 +79,7 @@ MINA_AUDIO_KEY=/workspace/apps/samaya/model-bin/ca/server.key
 | `pnpm bench` | 构建后测 JS 与 SIMD 中位数及八路缓存预算 |
 | `pnpm bench --day` | 额外送入 24 小时等量音频，验证环形历史覆盖 |
 | `pnpm bench:browser` | 构建后跑 130 秒八路 Chromium 负载和静态波形、语谱图连续滚动测试。可追加秒数 |
-| `pnpm pack:lib` | 在 artifacts 下生成仅含库与包文档的 tgz |
+| `pnpm pack:ui` | 在 artifacts 下生成仅含库与包文档的 tgz |
 
 压缩音频浏览器测试调用本机 FFmpeg 合成素材。未安装 FFmpeg 时跳过这两种格式的测试。运行库无需 FFmpeg。
 
@@ -87,6 +87,6 @@ MINA_AUDIO_KEY=/workspace/apps/samaya/model-bin/ca/server.key
 
 ## 发布到 npm
 
-每次推送到 `main`，GitHub Actions 都会通过 `pnpm pack:lib` 构建并打包 `@eacsu/mina-audio`。已发布的版本自动跳过。发布新版本前更新 `packages/audio/package.json`，预发布版使用 `alpha` 标签，正式版使用 `latest`。
+每次推送到 `main`，GitHub Actions 都会通过 `pnpm pack:ui` 构建并打包 `@eacsu/mina-audio`。已发布的版本自动跳过。发布新版本前更新 `packages/audio/package.json`，预发布版使用 `alpha` 标签，正式版使用 `latest`。
 
 工作流沿用 Mina UI 的 OIDC 可信发布方式。在 npm 将可信发布者指向 GitHub 仓库 `eacsu/mina-audio` 的 `publish-npm.yml`。首次发布若还无法配置可信发布者，可在 GitHub Actions 中临时配置有发布权限的 `NPM_TOKEN`，启用可信发布后移除该密钥。
