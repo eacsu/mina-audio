@@ -1,0 +1,52 @@
+name: Publish to npm
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm pack:lib
+
+      - name: Publish package
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="$(node -p "require('./packages/audio/package.json').version")"
+          registry=https://registry.npmjs.org
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "$registry/@eacsu%2fmina-audio/$version")"
+          case "$status" in
+            200) echo "Version $version already published, skipping."; exit 0 ;;
+            404) ;;
+            *) echo "::error::npm registry returned HTTP $status"; exit 1 ;;
+          esac
+
+          tag=latest
+          if [[ "${version%%+*}" == *-* ]]; then
+            tag=alpha
+          fi
+
+          npm publish "./artifacts/eacsu-mina-audio-${version}.tgz" --registry "$registry" --access public --tag "$tag"
