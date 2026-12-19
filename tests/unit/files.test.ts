@@ -119,3 +119,23 @@ it("有限预加载遵守播放时钟，无限预加载越过环形窗口后仍�
   expect(file.bufferedBytes).toBe(0);
   file.dispose();
 });
+it("双文件窗口同时跳转，短轨结束后长轨继续，释放不销毁输入", async () => {
+  const { FileGroup } = await import("../../packages/audio/src/file-group");
+  const files = await Promise.all(
+    [6, 18].map((seconds) =>
+      openAudioStream(wav(new Float32Array(rate * seconds)), { seconds: 4, worker: false, backend: "js" }),
+    ),
+  );
+  const group = new FileGroup(files.map((source, i) => ({ id: String(i), source })));
+  try {
+    expect(group.duration).toBe(18);
+    await group.position(4);
+    expect(group.buffered(4).end).toBeGreaterThan(4);
+    await group.position(15);
+    expect(group.buffered(15).end).toBeGreaterThan(15);
+    group.dispose();
+    expect(files[0].session.replay(0, 1).length).toBe(rate);
+  } finally {
+    files.forEach((f) => f.dispose());
+  }
+});

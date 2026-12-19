@@ -406,3 +406,10 @@
   .lab-body:has(.mic-plots) { min-height: 680px; }
   .mic-plots .ma-workbench { --ma-spectrum-height: clamp(375px, 44vh, 510px); }
 }
+.comparison-plots { flex: 1; min-width: 0; }
+.comparison-stats {
+  display:flex; flex-wrap:wrap; gap:6px 14px; margin:10px 0;
+  font-size:12px; color:var(--mi-text-secondary); font-variant-numeric:tabular-nums;
+}
+.preview:has(.comparison-plots) { padding:clamp(6px,1vw,16px); }
+.preview:has(.comparison-plots) .controls { margin:0 0 8px; }

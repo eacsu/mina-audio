@@ -6,6 +6,7 @@ import { clamp, fit, span, zoomTime } from "./viewport.js";
 
 export interface OverviewProps {
   source: Source | PeakIndex;
+  sourceOffset?: number;
   viewport: Interval;
   extent?: Interval;
   playhead?: number;
@@ -17,6 +18,7 @@ export interface OverviewProps {
 
 export function AudioOverview({
   source,
+  sourceOffset = 0,
   viewport,
   extent: supplied,
   playhead,
@@ -46,10 +48,13 @@ export function AudioOverview({
       const height = (el.height = Math.round(el.clientHeight * Math.min(2, devicePixelRatio)));
       if (!width || !height || !length) return;
       const step = length / width;
-      const peaks = "range" in source ? source.range(start, end, step, "wave").peaks : source.peaks;
+      const peaks =
+        "range" in source
+          ? source.range(start - sourceOffset, end - sourceOffset, step, "wave").peaks
+          : source.peaks;
       ctx.fillStyle = getComputedStyle(el).color;
       for (const p of peaks) {
-        const x = Math.floor((p.time - p.duration / 2 - start) / step);
+        const x = Math.floor((p.time + sourceOffset - p.duration / 2 - start) / step);
         ctx.fillRect(
           x,
           ((1 - p.high) * height) / 2,
@@ -78,7 +83,7 @@ export function AudioOverview({
       observer.disconnect();
       theme.disconnect();
     };
-  }, [source, start, end]);
+  }, [source, sourceOffset, start, end]);
   const latest = useRef({ extent, viewport, onViewportChange });
   latest.current = { extent, viewport, onViewportChange };
   useEffect(() => {

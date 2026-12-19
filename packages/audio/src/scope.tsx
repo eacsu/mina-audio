@@ -17,6 +17,7 @@ export type Interval = { start: number; end: number };
 export type Region = Interval & { label?: string; color?: string };
 export interface ScopeProps extends DisplayOptions {
   source: Source;
+  sourceOffset?: number;
   /** Omit for automatic live follow or a complete static recording. */
   viewport?: Interval;
   extent?: Interval;
@@ -201,8 +202,9 @@ export function AudioScope(props: ScopeProps) {
         if (showAbsolute) setBounds(range);
         else setBounds((prev) => (prev.end - prev.start === range.end - range.start ? prev : range));
       }
-      drawWave?.(range.start, range.end);
-      drawSpectrum?.(range.start, range.end);
+      const offset = props.sourceOffset ?? 0;
+      drawWave?.(range.start - offset, range.end - offset);
+      drawSpectrum?.(range.start - offset, range.end - offset);
     }
     function schedule() {
       if (frame || timer !== undefined || document.hidden) return;
@@ -253,6 +255,7 @@ export function AudioScope(props: ScopeProps) {
     };
   }, [
     source,
+    props.sourceOffset,
     seconds,
     wave,
     spectrum,
@@ -282,9 +285,11 @@ export function AudioScope(props: ScopeProps) {
         binCount(source.format) - 1,
         Math.round((hz * source.format.fftSize) / source.format.sampleRate),
       );
-      if ("view" in source) db = source.read(time, bin);
+      if ("view" in source) db = source.read(time - (props.sourceOffset ?? 0), bin);
       else {
-        const slice = source.spectra.find((f) => Math.abs(f.time - time) <= f.duration / 2);
+        const slice = source.spectra.find(
+          (f) => Math.abs(f.time + (props.sourceOffset ?? 0) - time) <= f.duration / 2,
+        );
         if (slice) db = toDB(slice.values[bin]);
       }
     }

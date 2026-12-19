@@ -1,3 +1,4 @@
+import { compareRates } from "./comparison-bench.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
@@ -18,10 +19,14 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+  browser = await chromium.launch({
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+  });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   page.on("pageerror", console.error);
   await page.goto("http://127.0.0.1:" + server.address().port);
+  console.table(await page.evaluate(compareRates));
   const report = await page.evaluate(async (seconds) => {
     const { createAudioSession } = await import("/stream.js");
     const { raster } = await import("/renderer.js");
