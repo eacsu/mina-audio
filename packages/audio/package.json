@@ -1,0 +1,71 @@
+{
+  "name": "@eacsu/mina-audio",
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./wasm": {
+      "types": "./dist/wasm.d.ts",
+      "import": "./dist/wasm.js"
+    },
+    "./spectrum.wasm": "./dist/spectrum.wasm",
+    "./stream": {
+      "types": "./dist/stream.d.ts",
+      "import": "./dist/stream.js"
+    },
+    "./analysis-worker.js": "./dist/analysis-worker.js",
+    "./decode-worker.js": "./dist/decode-worker.js",
+    "./playback": {
+      "types": "./dist/playback.d.ts",
+      "import": "./dist/playback.js"
+    },
+    "./workbench": {
+      "types": "./dist/workbench.d.ts",
+      "import": "./dist/workbench.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./pcm-worklet.js": "./dist/pcm-worklet.js"
+  },
+  "sideEffects": [
+    "**/*.css",
+    "**/pcm-worklet.js"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node --watch-path=src build.mjs"
+  },
+  "dependencies": {
+    "@wasm-audio-decoders/flac": "0.2.12",
+    "lucide-react": "0.468.0",
+    "mpg123-decoder": "1.0.3"
+  },
+  "peerDependencies": {
+    "@eacsu/mina-ui": "0.4.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@eacsu/mina-ui": { "optional": true }
+  },
+  "devDependencies": {
+    "@eacsu/mina-ui": "0.4.0",
+    "assemblyscript": "0.28.21",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "5.9.3"
+  }
+}

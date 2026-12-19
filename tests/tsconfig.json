@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "module": "NodeNext",
+    "target": "ES2022",
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "contracts.tsx"
+  ]
+}

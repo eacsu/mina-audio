@@ -1,0 +1,29 @@
+{
+  "name": "mina-audio-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "bench": "node tests/throughput.mjs",
+    "bench:browser": "node tests/browser-bench.mjs",
+    "dev": "pnpm --filter @eacsu/mina-audio build && pnpm -r --parallel dev",
+    "build": "pnpm --filter @eacsu/mina-audio build && pnpm --filter @mina-audio/showcase build",
+    "preview": "pnpm --filter @mina-audio/showcase preview",
+    "pack:lib": "pnpm --filter @eacsu/mina-audio build && pnpm --filter @eacsu/mina-audio pack --pack-destination ./artifacts",
+    "test:types": "tsc --noEmit -p tests",
+    "test:unit": "vitest run tests/unit",
+    "test:e2e": "playwright test",
+    "test": "pnpm build && pnpm test:types && pnpm test:unit && pnpm test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7",
+    "prettier": "^3.6.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@eacsu/mina-audio": "workspace:*"
+  }
+}
