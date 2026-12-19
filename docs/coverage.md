@@ -10,7 +10,7 @@
 | `pnpm bench` | 批量 FFT、量化、八路回听及图形数组内存预算 |
 | `pnpm bench --day` | 单路 16 kHz 等量 24 小时输入，检查历史边界、帧数、间隙与缓存 |
 | `pnpm bench:browser` | 130 秒墙钟时间，八个独立会话并行发送 20 ms 包，记录不同阶段 P95 |
-| `pnpm pack:lib` | 生成本地安装包。另用独立 React 19、Mina UI 0.4.0、Vite 7 项目检查导入与 HTTP 播放 |
+| `pnpm pack:ui` | 生成本地安装包。另用独立 React 19、Mina UI 0.4.0、Vite 7 项目检查导入与 HTTP 播放 |
 
 ## 实测记录
 
