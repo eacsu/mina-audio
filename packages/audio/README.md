@@ -3,7 +3,7 @@
 面向语音应用的波形、语谱图、电平和回听组件。提供 ESM 和 TypeScript 声明。宿主使用 React 19 和 React DOM 19。工作台和播放控件另需 `@eacsu/mina-ui@0.4.0`，用 Mina UI 的 `ThemeProvider` 包住界面。
 
 ```bash
-pnpm add /本地路径/eacsu-mina-audio-0.1.0-alpha.1.tgz @eacsu/mina-ui@0.4.0
+pnpm add /本地路径/eacsu-mina-audio-0.1.0-alpha.2.tgz @eacsu/mina-ui@0.4.0
 ```
 
 | 入口 | 用途 |
