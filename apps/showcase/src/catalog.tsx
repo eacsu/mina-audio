@@ -1,3 +1,4 @@
+import { LiveComparison, LongComparison } from "./comparisons";
 import { MicrophoneLab } from "./microphone";
 import { SourceBar, useAudioDrop, type Input } from "./source-bar";
 import { useEffect, useState, useMemo, type ComponentType } from "react";
@@ -172,6 +173,20 @@ function LocalFile() {
   );
 }
 function snippet(id: string, component: string, entry: string, props: string) {
+  if (id === "ab-live" || id === "ab-file") {
+    const type = id === "ab-live" ? "AudioSession" : "FileStream";
+    return `import { AudioComparison } from "@eacsu/mina-audio/workbench"
+import type { ${type} } from "@eacsu/mina-audio/stream"
+import "@eacsu/mina-ui/styles.css"
+import "@eacsu/mina-audio/styles.css"
+
+export function Compare({a,b}: {a: ${type}, b: ${type}}) {
+  return <AudioComparison tracks={[
+    { label: "原音", source: a },
+    { label: "降噪", source: b },
+  ]} ${props} />
+}`;
+  }
   if (id === "performance")
     return `import { audioFormat, BlockAnalyzer } from "@eacsu/mina-audio/core"
 import { createTransform } from "@eacsu/mina-audio/wasm"
@@ -381,6 +396,26 @@ export const entries = [
     () => <Live summary />,
     "AudioWorkbench",
     "source={history} seconds={10}",
+    "/workbench",
+  ),
+  page(
+    "ab-live",
+    "工作台",
+    "实时降噪 A/B",
+    "向原音添加模拟噪声，对照延迟返回的干净参考。点击轨道标题切换试听，拖动进度条回听最近 120 秒。麦克风仅在本地使用，建议佩戴耳机。",
+    LiveComparison,
+    "AudioComparison",
+    "delaySeconds={2}",
+    "/workbench",
+  ),
+  page(
+    "ab-file",
+    "工作台",
+    "长文件 A/B",
+    "对比 30 分钟以上的示例录音，或分别选择两份本地文件。拖动总览定位，滚轮联动缩放。",
+    LongComparison,
+    "AudioComparison",
+    "preloadSeconds={10}",
     "/workbench",
   ),
   page(

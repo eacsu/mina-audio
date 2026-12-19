@@ -38,24 +38,29 @@ class PCMInput extends AudioWorkletProcessor {
     super();
     this.packet = new Float32Array(Math.round(sampleRate / 50));
     this.used = 0;
-    this.origin = undefined;
+    this.paused = false;
+    this.cursor = 0;
+    this.port.onmessage = ({ data }) => {
+      if (data.command === "resume") this.paused = false;
+      if (data.command === "pause" || data.command === "stop") this.paused = true;
+      this.send();
+      this.port.postMessage({ ...data });
+    };
+  }
+  send() {
+    if (!this.used) return;
+    const samples = this.packet.slice(0, this.used);
+    const start = this.cursor / sampleRate;
+    this.cursor += this.used;
+    this.used = 0;
+    this.port.postMessage({ samples, start, sampleRate }, [samples.buffer]);
   }
   process(inputs) {
     const channel = inputs[0]?.[0];
-    if (!channel) {
-      this.used = 0;
-      return true;
-    }
-    this.origin ??= currentFrame;
+    if (!channel || this.paused) return true;
     for (let i = 0; i < channel.length; i++) {
       this.packet[this.used++] = channel[i];
-      if (this.used === this.packet.length) {
-        const samples = this.packet;
-        const start = (currentFrame + i + 1 - this.used - this.origin) / sampleRate;
-        this.packet = new Float32Array(this.used);
-        this.used = 0;
-        this.port.postMessage({ samples, start, sampleRate }, [samples.buffer]);
-      }
+      if (this.used === this.packet.length) this.send();
     }
     return true;
   }

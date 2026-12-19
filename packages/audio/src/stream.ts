@@ -10,3 +10,4 @@ export { openAudioStream, type FileStream, type FileOptions } from "./file-strea
 
 export { PeakIndex } from "./peak-index.js";
 export { MicrophoneCapture, type MicrophoneOptions } from "./microphone.js";
+export type { CapturePacket } from "./packetizer.js";

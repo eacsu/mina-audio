@@ -81,14 +81,14 @@ it("高倍率缩小保留脉冲，单包和非整窗切分在不同步长下一�
   }
 });
 
-it("实时积压舍弃最早的等待包，回听补静音，重置使旧任务失效", async () => {
+it("实时积压舍弃最早的等待包，回听保留原始 PCM，重置使旧任务失效", async () => {
   const session = await createAudioSession({ sampleRate: 16000, backend: "js", seconds: 1 });
   const block = new Float32Array(1600).fill(0.25);
   const result = await Promise.all([0, 1, 2, 3, 4].map(() => session.append(block)));
   expect(result).toEqual([true, false, false, true, true]);
   expect(session.droppedSamples).toBe(3200);
   expect(session.history.gaps).toBe(1);
-  expect(session.replay(0.1, 0.3).every((v) => v === 0)).toBe(true);
+  expect(session.replay(0.1, 0.3).every((v) => v === 0.25)).toBe(true);
   const old = session.append(block);
   await session.reset();
   expect(await old).toBe(false);
@@ -135,5 +135,49 @@ it("麦克风按 20 毫秒分包，超过 120 秒只保留最近的波形和回�
   expect(session.bytes).toBe(bytes);
   expect(() => session.replay(1, 1.1)).toThrow();
   expect(session.replay(121.98, 122)[0]).toBeCloseTo(6099 / 6100);
+  session.dispose();
+});
+it("迟到帧回填和重叠覆盖后重建分析，过期帧不倒退", async () => {
+  const session = await createAudioSession({ sampleRate: 8000, seconds: 1, backend: "js" });
+  const put = (startSample: number, value: number) =>
+    session.appendPCM({ startSample, sampleRate: 8000, samples: new Int16Array(800).fill(value) });
+  await put(1600, 1);
+  await put(0, 2);
+  await put(800, 3);
+  expect(session.available).toEqual([{ start: 0, end: 0.3 }]);
+  expect(session.history.start).toBe(0);
+  expect(session.history.gaps).toBe(0);
+  await put(400, 4);
+  expect(session.replay(0, 0.3)[800]).toBe(4 / 32768);
+  await put(16000, 5);
+  expect(await put(0, 2)).toBe(false);
+  session.dispose();
+});
+it("无损队列背压可见，等待 drain 后重试不丢样本", async () => {
+  const session = await createAudioSession({
+    sampleRate: 8000,
+    backend: "js",
+    analysisPolicy: "lossless",
+    maxQueuedSeconds: 0.1,
+  });
+  const block = new Int16Array(800);
+  const jobs = [session.append(block), session.append(block)];
+  expect(() => session.append(block)).toThrow(/队列/);
+  expect(session.overflowed).toBe(true);
+  await session.drain();
+  expect(await Promise.all(jobs)).toEqual([true, true]);
+  await session.append(block);
+  expect(session.history.end).toBeCloseTo(0.3);
+  expect(session.droppedSamples).toBe(0);
+  session.dispose();
+});
+it("长断流滚动后仍可回听窗内的留白并回填", async () => {
+  const session = await createAudioSession({ sampleRate: 8000, seconds: 1, backend: "js" });
+  await session.append(new Int16Array(800), 0);
+  await session.append(new Int16Array(800), 2);
+  expect(session.pcmStart).toBeCloseTo(1.1);
+  expect(session.replay(1.2, 1.3).every((x) => x === 0)).toBe(true);
+  await session.appendPCM({ startSample: 9600, samples: new Int16Array(800).fill(800), sampleRate: 8000 });
+  expect(session.replay(1.2, 1.3).every((x) => x === 800 / 32768)).toBe(true);
   session.dispose();
 });

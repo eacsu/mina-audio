@@ -40,3 +40,25 @@ function Analysis({ file }: { file: File }) {
     </>
   );
 }
+
+import { useComparisonPlayer } from "@eacsu/mina-audio/playback";
+import type { AudioSession, FileStream, CapturePacket } from "@eacsu/mina-audio/stream";
+function CompareFiles({ a, b }: { a: FileStream; b: FileStream }) {
+  const tracks = [
+    { id: "A", label: "原音", source: a },
+    { id: "B", label: "处理", source: b },
+  ] as const;
+  const player = useComparisonPlayer({ mode: "file", tracks });
+  return <AudioComparison tracks={tracks} player={player} selection={null} onSelectionChange={() => {}} />;
+}
+function CompareLive({ a, b }: { a: AudioSession; b: AudioSession }) {
+  return (
+    <AudioComparison
+      tracks={[
+        { label: "A", source: a },
+        { label: "B", source: b },
+      ]}
+      delaySeconds={2}
+    />
+  );
+}

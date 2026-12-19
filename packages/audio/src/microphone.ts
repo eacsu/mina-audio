@@ -1,13 +1,48 @@
+import { Packetizer, type CapturePacket } from "./packetizer.js";
 import type { PCMFrame } from "./history.js";
 import { createAudioSession, type AudioSession } from "./session.js";
 
 export interface MicrophoneOptions {
+  outputSampleRate?: number;
+  channels?: 1;
+  format?: "float32" | "pcm16";
+  packetSamples?: number;
+  onPacket?: (packet: CapturePacket) => void;
   workletURL?: string | URL;
   onFrame?: (frame: PCMFrame) => void;
   onError?: (error: Error) => void;
 }
 
 export class MicrophoneCapture {
+  private control?: (command: string) => Promise<void>;
+  private finishing?: Promise<void>;
+  private suspended = false;
+  get paused() {
+    return this.suspended;
+  }
+  pause() {
+    return this.command("pause");
+  }
+  resume() {
+    return this.command("resume");
+  }
+  flush() {
+    return this.command("flush");
+  }
+  private command(name: string) {
+    if (!this.control || this.finishing) return Promise.reject(new Error("采集未就绪"));
+    return this.control(name);
+  }
+  stopAndFlush() {
+    const release = this.release;
+    if (!this.control) {
+      this.stop();
+      return Promise.resolve();
+    }
+    return (this.finishing ??= this.control("stop").finally(() => {
+      if (this.release === release) this.stop();
+    }));
+  }
   private release?: () => void;
   private current?: AudioSession;
   private settings?: MediaTrackSettings;
@@ -31,6 +66,9 @@ export class MicrophoneCapture {
   stop() {
     this.release?.();
     this.release = undefined;
+    this.control = undefined;
+    this.finishing = undefined;
+    this.suspended = false;
   }
 
   dispose() {
@@ -53,7 +91,10 @@ export class MicrophoneCapture {
     let input: MediaStreamAudioSourceNode | undefined;
     let node: AudioWorkletNode | undefined;
     let session: AudioSession | undefined;
+    const requests = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
     const release = () => {
+      for (const waiter of requests.values()) waiter.reject(new DOMException("采集已取消", "AbortError"));
+      requests.clear();
       if (node) {
         node.port.onmessage = null;
         node.port.close();
@@ -112,9 +153,35 @@ export class MicrophoneCapture {
       });
       node.onprocessorerror = () => fail(new Error("麦克风音频处理失败"));
       const target = session;
-      node.port.onmessage = ({ data }: MessageEvent<PCMFrame>) => {
+      const rate = this.options.outputSampleRate ?? context.sampleRate;
+      const packets =
+        this.options.onPacket &&
+        new Packetizer(
+          context.sampleRate,
+          rate,
+          this.options.packetSamples ?? Math.max(1, Math.round(rate / 50)),
+          this.options.format === "pcm16",
+          this.options.onPacket,
+        );
+      let serial = 0;
+      this.control = (command) =>
+        new Promise((resolve, reject) => {
+          requests.set(++serial, { resolve, reject });
+          node!.port.postMessage({ command, id: serial });
+        });
+      node.port.onmessage = ({ data }: MessageEvent<PCMFrame | { command: string; id: number }>) => {
         if (this.release !== release) return;
         try {
+          if ("command" in data) {
+            if (data.command === "stop") packets?.push(new Float32Array(), true);
+            if (data.command === "flush") packets?.push(new Float32Array(), false, true);
+            if (data.command === "pause" || data.command === "resume")
+              this.suspended = data.command === "pause";
+            requests.get(data.id)?.resolve();
+            requests.delete(data.id);
+            return;
+          }
+          packets?.push(data.samples);
           void target.append(data.samples, data.start).catch(fail);
           this.options.onFrame?.(data);
         } catch (error) {

@@ -3,7 +3,7 @@
 面向语音应用的波形、语谱图、电平和回听组件。提供 ESM 和 TypeScript 声明。宿主使用 React 19 和 React DOM 19。工作台和播放控件另需 `@eacsu/mina-ui@0.4.0`，用 Mina UI 的 `ThemeProvider` 包住界面。
 
 ```bash
-pnpm add /本地路径/eacsu-mina-audio-0.1.0-alpha.2.tgz @eacsu/mina-ui@0.4.0
+pnpm add @eacsu/mina-audio@0.2.0-alpha.1 @eacsu/mina-ui@0.4.0
 ```
 
 | 入口 | 用途 |
@@ -12,9 +12,92 @@ pnpm add /本地路径/eacsu-mina-audio-0.1.0-alpha.2.tgz @eacsu/mina-ui@0.4.0
 | `/stream` | `createAudioSession`、`estimateSessionBytes`、`decodeAudioStream`、`openAudioStream`、`MicrophoneCapture` |
 | `/wasm` | `createTransform`。可从 `/spectrum.wasm` 取编译产物 |
 | 主入口 | 核心接口、`AudioScope`、`AudioOverview`、`useTimeWindow`、`Spectrogram`、`Waveform`、`LevelMeter`、`MiniWaveform`、`AudioTimeline`、`AudioRegion`、`SpectrumRamp`、`spectrumPalettes` |
-| `/playback` | `useWindowPlayer`、`useAudioPlayer`、`AudioPreview`、`AudioPlayer`、`PlaybackControls`、`LiveAudioPlayer` |
+| `/playback` | `useComparisonPlayer`、`useWindowPlayer`、`useAudioPlayer`、`AudioPreview`、`AudioPlayer`、`PlaybackControls`、`LiveAudioPlayer` |
 | `/workbench` | `AudioWorkbench`、`AudioAnalysisDialog`、`AudioComparison`、`AudioMonitor`、`useAudioLevels`、`analyzeFile` |
 | `/styles.css` | 可覆盖 `--ma-wave`、`--ma-bg`、`--ma-label`、`--ma-border`、`--ma-wave-height`、`--ma-spectrum-height` |
+
+## 实时降噪 A/B
+
+在 HTTPS 或 localhost 下启动采集。以下示例由宿主提供 `send` 函数，把每 100 ms 的单声道 PCM16 和起始样本位置发给算法。收到处理结果后，宿主调用 `receive`，传入处理结果对应的原始样本位置。
+
+```ts
+import { createAudioSession, MicrophoneCapture } from "@eacsu/mina-audio/stream"
+
+export async function prepare(send: (startSample: number, pcm: Int16Array) => void) {
+  const config = { sampleRate: 16000, seconds: 120, replay: "int16" } as const
+  const original = await createAudioSession(config)
+  const enhanced = await createAudioSession(config)
+  const mic = new MicrophoneCapture({
+    outputSampleRate: config.sampleRate, channels: 1, format: "pcm16", packetSamples: 1600,
+    onPacket({ samples, startSample, sampleRate }) {
+      if (!(samples instanceof Int16Array) || !samples.length) return
+      void original.appendPCM({ samples, startSample, sampleRate }).catch(console.error)
+      send(startSample, samples)
+    },
+    onError: console.error,
+  })
+  return {
+    mic, original, enhanced,
+    receive(startSample: number, samples: Int16Array) {
+      return enhanced.appendPCM({ sampleRate: config.sampleRate, startSample, samples })
+    },
+    dispose() { mic.dispose(); original.dispose(); enhanced.dispose() },
+  }
+}
+```
+
+从用户操作中调用 `await mic.start(deviceId)`。原来的 `onFrame` 和采集会话沿用 AudioContext 的 Float32 数据，指定的输出格式只作用于 `onPacket`。同时保留采集会话和两路对比会话会占用三份缓存。采集入口默认保持原声，无自动外放。
+
+- `await mic.pause()` 暂停输出，设备仍被占用。`await mic.resume()` 后时间戳连续。历史播放器不受影响。
+- `await mic.flush()` 输出当前余量，保留累计样本位置。`await mic.stopAndFlush()` 输出最后一个 `final: true` 包并释放硬件。恰好整包时结束标记的样本数组为空。原有 `stop()` 仍立即关闭。
+- 宿主负责等待网络发送和算法尾包完成，然后设置 `ended`。开始新录音或切换设备时，重建或重置两路会话，避免旧响应混入新时间轴。卸载时停止业务请求并调用 `dispose()`。
+- `startSample` 从 0 开始，使用各自轨道的采样率。重复和重叠部分以后到的数据为准。已完全过期的数据返回 false。迟到数据立即修复 PCM，分析队列空闲时按保留的有效区间重建图像。频繁乱序会增加计算量，建议宿主尽可能按序提交。
+
+```tsx
+import type { AudioSession } from "@eacsu/mina-audio/stream"
+import { useComparisonPlayer } from "@eacsu/mina-audio/playback"
+import { AudioComparison } from "@eacsu/mina-audio/workbench"
+
+export function Compare({ a, b, ended }: { a: AudioSession; b: AudioSession; ended: boolean }) {
+  const tracks = [
+    { id: "original", label: "原音", source: a },
+    { id: "enhanced", label: "降噪", source: b, offsetSamples: 0 },
+  ] as const
+  const player = useComparisonPlayer({ mode: "live", tracks, delaySeconds: 2, ended })
+  return <AudioComparison tracks={tracks} player={player}
+    regions={[{ start: 1.2, end: 2.8, label: "语音" }]} />
+}
+```
+
+第一轨提供实时采集进度。正的 `offsetSamples` 向后移动该轨，负值向前补偿算法引入的样本延迟。播放延迟 `delaySeconds` 默认 2 秒，应小于第一轨的缓存时长。点击播放后等待足够数据。降噪轨缺包处静音并标记，播放头继续前进。已播放的部分不会自动重播。采集暂停时可传 `paused: true`，让播放器在缓冲末尾停下。
+
+拖动进度条进入历史回听，`returnToLive()` 恢复延迟监听。查看 `isLive`、`liveEdge`、`gaps` 和 `expired` 了解现场状态。缓存被覆盖时，过期播放位置移至最早有效位置。停止后可继续回听。切换试听调用 `setActiveTrack(id)`，共享时钟和总音量，增益在 8 ms 内交叉淡化。播放引擎支持多轨，`AudioComparison` 只展示两轨。
+
+## 长文件 A/B
+
+```tsx
+import type { FileStream } from "@eacsu/mina-audio/stream"
+import { AudioComparison } from "@eacsu/mina-audio/workbench"
+
+export function CompareFiles({ a, b }: { a: FileStream; b: FileStream }) {
+  return <AudioComparison preloadSeconds={10} tracks={[
+    { label: "原音", source: a },
+    { label: "降噪", source: b },
+  ]} />
+}
+```
+
+分别使用 `openAudioStream` 打开文件或 URL，保留回听缓存。建议共用 AbortController，加载失败或离开页面时取消两路。组件释放自己创建的临时窗口，宿主负责关闭传入的原始文件。播放位置共享同一时间轴，短轨结束后静音。加载不足时共同等待。WAV 可按需定位，MP3、FLAC 远距离跳转可能需要顺序解码。双轨总览只绘制已经读取的区域，初始窗口 10 秒。预加载默认 10 秒，`Infinity` 会缓存剩余音频，内存随剩余时长增长。
+
+需要独立控制时使用 `useComparisonPlayer({ mode: "file", tracks, preloadSeconds: 10 })`，为每轨指定唯一 `id`，并将返回值传给组件。调用 `play()`、`pause()`、`seek(seconds)`、`setVolume(0.5)`、`setSelection(range)` 或 `playRange(range)`。从 `files` 查看当前窗口，从 `buffered` 读取公共缓冲范围。
+
+两种模式均可传入 `viewport` 与 `onViewportChange`、`playhead` 与 `onSeek`、`selection` 与 `onSelectionChange`。受控选区传 `null` 表示无选区，省略则使用内部状态。时间单位为秒。共享和单轨 `regions` 可叠加，单击区间定位并选中，按空格试听。VAD 区间由宿主提供。传入 `analysisSettings` 可复用 `useAnalysisParameters().settings` 重算语谱图。传 `transport={false}` 可隐藏底栏。
+
+## 分析队列和兼容性
+
+`append` 保持原有顺序输入约定。新增 `appendPCM` 支持带样本位置的乱序包。两者均在分析前写入 PCM，所以实时积压导致的分析任务丢弃不再损失回听音频。真实缺包仍补零。可用 `pcmStart`、`pcmEnd` 和 `available` 检查回听范围及有效区间。
+
+实时分析默认最多等待约 250 ms。需要逐包分析时，创建会话传 `analysisPolicy: "lossless", maxQueuedSeconds: 5`，生产者逐包 `await session.appendPCM(packet)`，结束时 `await session.drain()`。若并发写入超过时长上限或 256 个等待包，会同步抛错并置 `overflowed`。等待队列排空后重试原包，单包超限须先拆包。查看 `queueLength` 和 `queuedSeconds` 监测积压。无法放慢的设备输入仍需宿主处理过载。无损分析不延长环形缓存保留时间，也不改变语谱的 8 位存储。
 
 ## 短片段
 

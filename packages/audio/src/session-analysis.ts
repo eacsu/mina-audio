@@ -12,6 +12,7 @@ type Result = { input: AudioSession; output?: AudioSession; busy?: boolean; erro
 /** The capture session owns the playback clock and PCM. Only the plot changes. */
 export function useSessionAnalysis(analysis: SessionAnalysis | undefined, live: boolean) {
   const session = analysis?.session;
+  const generation = session?.history.generation;
   const { fftSize, window, preEmphasis, hopMs, backend } = analysis?.settings ?? {};
   const [result, set] = useState<Result>();
   useEffect(() => {
@@ -92,6 +93,6 @@ export function useSessionAnalysis(analysis: SessionAnalysis | undefined, live: 
       clearTimeout(timer);
       close();
     };
-  }, [session, live, fftSize, window, preEmphasis, hopMs, backend]);
+  }, [session, generation, live, fftSize, window, preEmphasis, hopMs, backend]);
   return session && result?.input === session ? result : undefined;
 }
