@@ -1,5 +1,5 @@
 import { usePlaybackShortcut, type Shortcuts } from "./shortcuts.js";
-export { PlaybackShortcuts, type Shortcuts } from "./shortcuts.js";
+export { PlaybackShortcuts, usePlaybackShortcut, type Shortcuts } from "./shortcuts.js";
 import type { Interval } from "./scope.js";
 import { lazy, Suspense, useState, useRef, useEffect, type CSSProperties, type ReactNode } from "react";
 import {
@@ -16,23 +16,41 @@ import { IconButton, Popover, Slider, Tooltip } from "@eacsu/mina-ui";
 import type { WindowPlayer } from "./window-player.js";
 export * from "./window-player.js";
 export * from "./live.js";
-export function useAudioPlayer(src: string | Blob, durationHint = 0) {
+export function useAudioPlayer(
+  src: string | Blob,
+  durationHint = 0,
+  preload: "none" | "metadata" = "none",
+) {
   const ref = useRef<HTMLAudioElement>(null);
   const [volume, setVolume] = useState(1);
   const previousVolume = useRef(1);
   useEffect(() => {
     if (ref.current) ref.current.volume = volume;
   }, [volume]);
-  const [state, set] = useState<"idle" | "loading" | "playing" | "paused" | "error">("idle");
+  const [state, set] = useState<
+    "idle" | "loading" | "playing" | "paused" | "error"
+  >("idle");
   const [time, setTime] = useState(0),
     [measuredDuration, setDuration] = useState(0);
-  const duration = measuredDuration || (Number.isFinite(durationHint) && durationHint > 0 ? durationHint : 0);
+  const duration =
+    measuredDuration ||
+    (Number.isFinite(durationHint) && durationHint > 0 ? durationHint : 0);
   const ticket = useRef(0);
+  const loopStart = useRef<number | null>(null);
+  const rangeStart = useRef(0);
   const stopAt = useRef<number | null>(null);
   const pending = useRef<number | null>(null);
   function sync(el: HTMLAudioElement) {
-    if (pending.current !== null) return;
+    if (pending.current !== null) {
+      if (!el.currentTime || el.currentTime < pending.current) return;
+      pending.current = null;
+    }
     if (stopAt.current !== null && el.currentTime >= stopAt.current) {
+      if (loopStart.current !== null) {
+        el.currentTime = loopStart.current;
+        setTime(el.currentTime);
+        return;
+      }
       el.pause();
       el.currentTime = stopAt.current;
       stopAt.current = null;
@@ -53,7 +71,9 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
   }, [state, src]);
   useEffect(() => {
     const element = ref.current!;
-    stopAt.current = pending.current = null;
+    stopAt.current = pending.current = loopStart.current = null;
+    if (preload === "metadata")
+      element.src = typeof src === "string" ? src : URL.createObjectURL(src);
     set("idle");
     setTime(0);
     setDuration(0);
@@ -64,12 +84,13 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
       element.removeAttribute("src");
       element.load();
     };
-  }, [src]);
+  }, [src, preload]);
 
   function play() {
     const el = ref.current!;
     const current = ++ticket.current;
-    if (!el.hasAttribute("src")) el.src = typeof src === "string" ? src : URL.createObjectURL(src);
+    if (!el.hasAttribute("src"))
+      el.src = typeof src === "string" ? src : URL.createObjectURL(src);
     if (el.error) el.load();
     if (pending.current !== null) el.currentTime = pending.current;
     if (el.paused) set("loading");
@@ -77,14 +98,21 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
       if (current === ticket.current) set("error");
     });
   }
+  function pause() {
+    ticket.current++;
+    stopAt.current = loopStart.current = null;
+    ref.current?.pause();
+    set("paused");
+  }
   function toggle() {
-    const el = ref.current!;
     stopAt.current = null;
-    if (state === "playing" || state === "loading") {
-      ticket.current++;
-      el.pause();
-      set("paused");
-    } else play();
+    if (state === "playing" || state === "loading") pause();
+    else play();
+  }
+  function playFrom(seconds: number) {
+    if (!Number.isFinite(seconds)) return;
+    seek(seconds);
+    play();
   }
   function seek(value: number) {
     if (!Number.isFinite(value)) return;
@@ -100,16 +128,26 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
       setTime(t);
     }
   }
-  function playRange({ start, end }: { start: number; end: number }) {
-    if (!Number.isFinite(start) || !Number.isFinite(end) || !(end > start && start >= 0))
+  function playRange(
+    { start, end }: { start: number; end: number },
+    loop = false,
+    from = start,
+  ) {
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      !(end > start && start >= 0)
+    )
       throw new RangeError("无效的试听区间");
-    seek(start);
+    seek(from >= start && from < end ? from : start);
+    rangeStart.current = start;
+    loopStart.current = loop ? start : null;
     stopAt.current = end;
     play();
   }
   const media = (
     <audio
-      preload="none"
+      preload={preload}
       ref={ref}
       onTimeUpdate={(e) => sync(e.currentTarget)}
       onLoadedMetadata={(e) => {
@@ -121,6 +159,9 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
           sync(el);
         }
       }}
+      onDurationChange={({ currentTarget: el }) => {
+        if (Number.isFinite(el.duration)) setDuration(el.duration);
+      }}
       onPlaying={() => set("playing")}
       onWaiting={(e) => {
         if (!e.currentTarget.paused) set("loading");
@@ -129,6 +170,11 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
         if (!e.currentTarget.error) set("paused");
       }}
       onEnded={() => {
+        if (stopAt.current !== null && loopStart.current !== null) {
+          ref.current!.currentTime = loopStart.current;
+          play();
+          return;
+        }
         stopAt.current = null;
         set("paused");
       }}
@@ -137,7 +183,24 @@ export function useAudioPlayer(src: string | Blob, durationHint = 0) {
       }}
     />
   );
-  return { media, state, time, duration, toggle, seek, playRange, ref, volume, setVolume, previousVolume };
+  return {
+    media,
+    state,
+    time,
+    duration,
+    toggle,
+    seek,
+    playFrom,
+    pause,
+    playRange,
+    ref,
+    volume,
+    setVolume,
+    previousVolume,
+    setLoop: (loop: boolean) => {
+      loopStart.current = loop ? rangeStart.current : null;
+    },
+  };
 }
 export type Player = ReturnType<typeof useAudioPlayer>;
 export function VolumeControl({

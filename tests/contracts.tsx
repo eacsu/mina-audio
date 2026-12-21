@@ -26,7 +26,7 @@ const transform = createTransform({ sampleRate: 16000 }, "js");
 createAudioSession({ sampleRate: 16000, scale: "log" });
 
 import { AudioAnalysisDialog } from "@eacsu/mina-audio/workbench";
-import { AudioPlayer, useAudioPlayer } from "@eacsu/mina-audio/playback";
+import { AudioPlayer, useAudioPlayer, usePlaybackShortcut } from "@eacsu/mina-audio/playback";
 import { audition } from "@eacsu/mina-audio";
 function Analysis({ file }: { file: File }) {
   const player = useAudioPlayer(file);
@@ -60,5 +60,18 @@ function CompareLive({ a, b }: { a: AudioSession; b: AudioSession }) {
       ]}
       delaySeconds={2}
     />
+  );
+}
+
+
+function MarkedAudio({ file }: { file: File }) {
+  const player = useAudioPlayer(file);
+  const region = { start: 1, end: 2, color: "#dc354540" };
+  const root = usePlaybackShortcut(() => player.playRange(region, true, 1.5));
+  return (
+    <div ref={root}>
+      {player.media}
+      <AudioScope source={history} regions={[region]} playhead={player.time} />
+    </div>
   );
 }

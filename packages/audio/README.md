@@ -1,9 +1,9 @@
 # @eacsu/mina-audio
 
-面向语音应用的波形、语谱图、电平和回听组件。提供 ESM 和 TypeScript 声明。宿主使用 React 19 和 React DOM 19。工作台和播放控件另需 `@eacsu/mina-ui@0.4.0`，用 Mina UI 的 `ThemeProvider` 包住界面。
+面向语音应用的波形、语谱图、电平和回听组件。提供 ESM 和 TypeScript 声明。宿主使用 React 19 和 React DOM 19。工作台和播放控件另需 `@eacsu/mina-ui@0.5.0-alpha.0`，用 Mina UI 的 `ThemeProvider` 包住界面。
 
 ```bash
-pnpm add @eacsu/mina-audio@0.2.0-alpha.1 @eacsu/mina-ui@0.4.0
+pnpm add @eacsu/mina-audio@0.3.0-alpha.0 @eacsu/mina-ui@0.5.0-alpha.0
 ```
 
 | 入口 | 用途 |
@@ -12,7 +12,7 @@ pnpm add @eacsu/mina-audio@0.2.0-alpha.1 @eacsu/mina-ui@0.4.0
 | `/stream` | `createAudioSession`、`estimateSessionBytes`、`decodeAudioStream`、`openAudioStream`、`MicrophoneCapture` |
 | `/wasm` | `createTransform`。可从 `/spectrum.wasm` 取编译产物 |
 | 主入口 | 核心接口、`AudioScope`、`AudioOverview`、`useTimeWindow`、`Spectrogram`、`Waveform`、`LevelMeter`、`MiniWaveform`、`AudioTimeline`、`AudioRegion`、`SpectrumRamp`、`spectrumPalettes` |
-| `/playback` | `useComparisonPlayer`、`useWindowPlayer`、`useAudioPlayer`、`AudioPreview`、`AudioPlayer`、`PlaybackControls`、`LiveAudioPlayer` |
+| `/playback` | `useComparisonPlayer`、`useWindowPlayer`、`useAudioPlayer`、`usePlaybackShortcut`、`AudioPreview`、`AudioPlayer`、`PlaybackControls`、`LiveAudioPlayer` |
 | `/workbench` | `AudioWorkbench`、`AudioAnalysisDialog`、`AudioComparison`、`AudioMonitor`、`useAudioLevels`、`analyzeFile` |
 | `/styles.css` | 可覆盖 `--ma-wave`、`--ma-bg`、`--ma-label`、`--ma-border`、`--ma-wave-height`、`--ma-spectrum-height` |
 
@@ -298,3 +298,11 @@ function Recording({ session }: { session: AudioSession }) {
   </>
 }
 ```
+
+## 时间标注与区间回听
+
+宿主将外部标注转换成以秒为单位的区间。用 `AudioScope` 的 `regions` 标出多个区域，`selection` 表示选区，`viewport` 控制可见范围。颜色可以指定带透明度的 CSS 颜色。播放位置来自同一个播放器的 `time`。
+
+独立播放器可用 `useAudioPlayer(src, durationHint, "metadata")` 预读时长，默认按需加载。调用 `playFrom(seconds)` 从指定位置开始，`playRange({start,end}, true)` 循环回听，`pause()` 暂停并退出片段播放。应用已有空格键处理时，传 `<PlaybackControls player={player} shortcuts={false} />`。
+
+暂停后用 `playRange({ start, end }, true, from)` 从区间内的 `from` 秒继续，下一轮仍从 `start` 开始。省略第三个参数或传入区间外位置时从 `start` 开始。自定义播放栏可以把 `usePlaybackShortcut(toggle)` 返回的 ref 挂在容器上，让空格键与按钮共用播放逻辑。

@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@eacsu/mina-audio": "workspace:*",
-    "@eacsu/mina-charts": "0.4.0",
-    "@eacsu/mina-ui": "0.4.0",
+    "@eacsu/mina-charts": "file:../../artifacts/mina-charts",
+    "@eacsu/mina-ui": "file:../../artifacts/mina-ui",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

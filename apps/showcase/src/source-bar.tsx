@@ -1,7 +1,7 @@
 import { useState, useRef, type HTMLAttributes } from "react";
 import { Button, Select } from "@eacsu/mina-ui";
 import { FileAudio, FolderOpen } from "lucide-react";
-const songTitle = "斯卡布罗集市 · D 多利亚";
+import { songTitle } from "./signals";
 export type Input = File | "scarborough";
 
 export function useAudioDrop(pick: (value: File) => void) {

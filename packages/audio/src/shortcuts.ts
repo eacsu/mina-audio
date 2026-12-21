@@ -43,7 +43,11 @@ function dispatch(event: KeyboardEvent) {
   if (!event.repeat) binding.run();
 }
 
-export function usePlaybackShortcut(player?: Player | WindowPlayer, mode?: Shortcuts, selection?: Interval) {
+export function usePlaybackShortcut(
+  player?: Player | WindowPlayer | (() => void),
+  mode?: Shortcuts,
+  selection?: Interval,
+) {
   const inherited = useContext(PlaybackShortcuts);
   const policy = mode ?? inherited;
   const ref = useRef<HTMLDivElement>(null);
@@ -51,6 +55,7 @@ export function usePlaybackShortcut(player?: Player | WindowPlayer, mode?: Short
   const run = useRef(() => {});
   run.current = () => {
     if (!player) return;
+    if (typeof player === "function") return player();
     const { time, state } = player;
     const playing = state === "loading" || state === "playing";
     if (!playing && selection && selection.end > selection.start) {

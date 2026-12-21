@@ -1,6 +1,6 @@
 {
   "name": "@eacsu/mina-audio",
-  "version": "0.2.0-alpha.1",
+  "version": "0.3.0-alpha.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/eacsu/mina-audio.git",
@@ -57,15 +57,17 @@
     "mpg123-decoder": "1.0.3"
   },
   "peerDependencies": {
-    "@eacsu/mina-ui": "0.4.0",
+    "@eacsu/mina-ui": "0.5.0-alpha.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "peerDependenciesMeta": {
-    "@eacsu/mina-ui": { "optional": true }
+    "@eacsu/mina-ui": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "@eacsu/mina-ui": "0.4.0",
+    "@eacsu/mina-ui": "file:../../artifacts/mina-ui",
     "assemblyscript": "0.28.21",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
