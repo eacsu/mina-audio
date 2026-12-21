@@ -89,10 +89,30 @@ MINA_AUDIO_KEY=/workspace/apps/samaya/model-bin/ca/server.key
 
 压缩音频浏览器测试调用本机 FFmpeg 合成素材。未安装 FFmpeg 时跳过这两种格式的测试。运行库无需 FFmpeg。
 
-`packages/audio` 是唯一发布单元。React 组件使用 React 19，工作台和播放入口另需 `@eacsu/mina-ui@0.4.0`。分析核心可以独立导入。私有画廊位于 `apps/showcase`，所有示例信号在本地生成，导入的文件在浏览器内处理。
+`packages/audio` 是唯一发布单元。React 组件使用 React 19，工作台和播放入口另需 `@eacsu/mina-ui@0.5.0-alpha.0`。分析核心可以独立导入。私有画廊位于 `apps/showcase`，所有示例信号在本地生成，导入的文件在浏览器内处理。
 
 ## 发布到 npm
 
 每次推送到 `main`，GitHub Actions 都会通过 `pnpm pack:ui` 构建并打包 `@eacsu/mina-audio`。已发布的版本自动跳过。发布新版本前更新 `packages/audio/package.json`，预发布版使用 `alpha` 标签，正式版使用 `latest`。
 
 工作流沿用 Mina UI 的 OIDC 可信发布方式。在 npm 将可信发布者指向 GitHub 仓库 `eacsu/mina-audio` 的 `publish-npm.yml`。首次发布若还无法配置可信发布者，可在 GitHub Actions 中临时配置有发布权限的 `NPM_TOKEN`，启用可信发布后移除该密钥。
+
+## 本地画廊联调
+
+将 mina-ui、mina-charts 和本库放在同级目录。先在前两个库各自运行 `pnpm install --frozen-lockfile` 和 `pnpm pack:ui`，再在本库执行以下命令。可用 MINA_LIBS 指定三个仓库的父目录绝对路径。
+
+```bash
+bash scripts/prepare-local.sh
+pnpm install --frozen-lockfile
+pnpm pack:ui
+pnpm test
+```
+
+### 标注与回听
+
+所有内置音源均来自 24 kHz 的《斯卡布罗集市》（D 多利亚）。长文件、移调、变速和加噪示例由同一旋律生成。也可以在支持的页面选择本地文件或麦克风。
+
+- [时间标注联动](http://localhost:5177/#annotations) 将乐句和音符时间传给 Mina Charts，单击乐句即可回听对应片段。
+- [误差区间回听](http://localhost:5177/#vad-eval) 根据乐谱的发声与休止区间模拟漏检和虚警。使用上一处、下一处定位，调整留白、循环回听，也可以按类型和时长筛选或移动预测时间。数据仅用于演示交互。
+
+画廊负责组合 Mina Audio 和 Mina Charts。原语音入口及复核类示例已移除。外部标注通过 AudioScope 的 regions 和 selection 传入，区间回听使用 useAudioPlayer 的 playRange。时间单位在画廊边界从毫秒换算为秒。

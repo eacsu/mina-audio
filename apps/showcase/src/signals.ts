@@ -1,3 +1,6 @@
+import { analyze, type AudioView } from "@eacsu/mina-audio/core";
+
+export const songTitle = "斯卡布罗集市 · D 多利亚";
 export const rate = 24000;
 
 // Traditional melody, transposed from the Dupont Music Circle E Dorian transcription.
@@ -52,7 +55,7 @@ export function createMelody(sampleRate: number, semitones = 0, speed = 1) {
   ];
   const samplesPerBeat = (sampleRate * 60) / (beatsPerMinute * speed);
   const length = Math.round(melody.reduce((sum, [, beats]) => sum + beats, 0) * samplesPerBeat);
-  const notes: { start: number; end: number; phaseStep: number; attack: number; release: number }[] = [];
+  const notes: { midi: number; start: number; end: number; phaseStep: number; attack: number; release: number }[] = [];
   let elapsedBeats = 0;
   for (const [degree, beats] of melody) {
     const start = Math.round(elapsedBeats * samplesPerBeat);
@@ -64,7 +67,7 @@ export function createMelody(sampleRate: number, semitones = 0, speed = 1) {
     const phaseStep = (2 * Math.PI * 440 * 2 ** ((midi - 69) / 12)) / sampleRate;
     const attack = Math.round(sampleRate * 0.025);
     const release = Math.round(sampleRate * (beats >= 3 ? 0.13 : 0.065));
-    notes.push({ start, end, phaseStep, attack, release });
+    notes.push({ midi, start, end, phaseStep, attack, release });
   }
   // Compute phase relative to each note, even across packet and loop boundaries.
   function render(from: number, output: Float32Array | Int16Array) {
@@ -84,7 +87,7 @@ export function createMelody(sampleRate: number, semitones = 0, speed = 1) {
       }
     }
   }
-  return { length, render };
+  return { length, render, notes };
 }
 
 const original = createMelody(rate);
@@ -92,6 +95,31 @@ export const song = new Float32Array(original.length);
 original.render(0, song);
 export const songDuration = song.length / rate;
 export const songFile = wav(song);
+
+let cachedView: AudioView | undefined;
+export function songView() {
+  return (cachedView ??= analyze(song, { sampleRate: rate }));
+}
+
+// Each rest in the score starts a new phrase.
+interface Note {
+  start: number;
+  end: number;
+  text: string;
+}
+export const phrases: { start: number; end: number; notes: Note[] }[] = [];
+const pitchNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+for (const { start, end, midi } of original.notes) {
+  const pitch = pitchNames[midi % 12] + (Math.floor(midi / 12) - 1);
+  const note = { start: start / rate, end: end / rate, text: pitch };
+  const last = phrases.at(-1);
+  if (last && last.end === note.start) {
+    last.end = note.end;
+    last.notes.push(note);
+  } else {
+    phrases.push({ start: note.start, end: note.end, notes: [note] });
+  }
+}
 
 export function wav(samples: Float32Array) {
   const bytes = new ArrayBuffer(44 + samples.length * 2);

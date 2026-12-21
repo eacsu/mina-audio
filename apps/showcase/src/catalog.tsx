@@ -1,3 +1,4 @@
+import { Annotations, ErrorReview } from "./annotations";
 import { LiveComparison, LongComparison } from "./comparisons";
 import { MicrophoneLab } from "./microphone";
 import { SourceBar, useAudioDrop, type Input } from "./source-bar";
@@ -26,11 +27,7 @@ import {
 } from "@eacsu/mina-audio/workbench";
 import { AudioPreview, AudioPlayer, PlaybackControls, useAudioPlayer } from "@eacsu/mina-audio/playback";
 import { Live, Compare, Performance } from "./scenarios";
-import { song as demo, songFile as file, songDuration, rate } from "./signals";
-let cachedView: AudioView | undefined;
-function songView() {
-  return (cachedView ??= analyze(demo, { sampleRate: rate }));
-}
+import { song as demo, songFile as file, songDuration, rate, songView } from "./signals";
 function Lab() {
   const [legend, toggleLegend] = useState(false);
   const [scale, setScale] = useState<Scale>("speech");
@@ -173,6 +170,52 @@ function LocalFile() {
   );
 }
 function snippet(id: string, component: string, entry: string, props: string) {
+  if (id === "annotations" || id === "vad-eval") {
+    const imports = `import { AudioScope, type Source } from "@eacsu/mina-audio"
+import { useAudioPlayer } from "@eacsu/mina-audio/playback"
+import "@eacsu/mina-audio/styles.css"
+`;
+    if (id === "vad-eval") return imports + `import { maskRegions, type Mask } from "@eacsu/mina-charts/evaluation"
+
+// 输入为同一时间轴上的 10 ms 帧
+export function Example({file, view, refMask, prediction}: {
+  file: File; view: Source; refMask: Mask; prediction: Mask
+}) {
+  const player = useAudioPlayer(file, view.end)
+  const regions = maskRegions(refMask, prediction, 10)
+    .filter(r => r.start < view.end * 1000 && (r.label === "miss" || r.label === "false_alarm"))
+    .map(r => ({
+      start: r.start / 1000, end: Math.min(view.end, r.end / 1000),
+      color: r.label === "miss" ? "#dc354540" : "#e7991840"
+    }))
+  return <>
+    {player.media}
+    <AudioScope source={view} regions={regions} playhead={player.time} />
+    {regions.map(r => <button key={r.start} onClick={() => player.playRange(r)}>
+      回听 {r.start}–{r.end} s
+    </button>)}
+  </>
+}`;
+    return imports + `import { TimedTranscript, type TimedPhrase } from "@eacsu/mina-charts/time"
+import "@eacsu/mina-charts/styles.css"
+
+// 标注以毫秒为单位，播放器使用秒
+export function Example({file, view, items}: {
+  file: File; view: Source; items: TimedPhrase[]
+}) {
+  const player = useAudioPlayer(file, view.end)
+  return <>
+    {player.media}
+    <AudioScope source={view} playhead={player.time} onSeek={player.seek} />
+    <TimedTranscript items={items} tools={false}
+      link={{playhead: player.time * 1000}}
+      onSeek={(ms, item) => {
+        if (item.end != null && item.end > ms)
+          player.playRange({start: ms / 1000, end: item.end / 1000})
+      }} />
+  </>
+}`;
+  }
   if (id === "ab-live" || id === "ab-file") {
     const type = id === "ab-live" ? "AudioSession" : "FileStream";
     return `import { AudioComparison } from "@eacsu/mina-audio/workbench"
@@ -437,6 +480,24 @@ export const entries = [
     "AudioMonitor",
     "",
     "/workbench",
+  ),
+  page(
+    "annotations",
+    "标注与回听",
+    "时间标注联动",
+    "点击乐句回听对应的旋律，播放时同步高亮音符标注。",
+    Annotations,
+    "AudioScope",
+    "",
+  ),
+  page(
+    "vad-eval",
+    "标注与回听",
+    "误差区间回听",
+    "根据乐谱的发声与休止区间模拟 VAD 漏检和虚警，逐处回听误差前后的声音。",
+    ErrorReview,
+    "AudioScope",
+    "",
   ),
   page(
     "performance",

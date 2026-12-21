@@ -13,6 +13,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
     worker: { format: 'es' },
     server: { port: 5177, strictPort: true, https },
     preview: { port: 4177, strictPort: true },
-    optimizeDeps: { exclude: ['@eacsu/mina-audio'] },
+    optimizeDeps: { exclude: ['@eacsu/mina-audio', '@eacsu/mina-charts'] },
   }
 })

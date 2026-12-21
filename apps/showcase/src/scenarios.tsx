@@ -17,7 +17,7 @@ import {
 } from "@eacsu/mina-audio/playback";
 import { createAudioSession, type AudioSession } from "@eacsu/mina-audio/stream";
 import workletURL from "@eacsu/mina-audio/pcm-worklet.js?url";
-import { createMelody, rate, song, songDuration, songFile, wav } from "./signals";
+import { createMelody, phrases, rate, song, songDuration, songFile, songView, wav } from "./signals";
 
 const sampleRate = 48000;
 const channels = [
@@ -271,7 +271,7 @@ export function Compare() {
   const tracks = useMemo(() => {
     const quiet = song.map((x) => x * 0.5);
     return [
-      { label: "A · 原始音量", source: analyze(song, { sampleRate: rate }), src: songFile },
+      { label: "A · 原始音量", source: songView(), src: songFile },
       { label: "B · −6 dB", source: analyze(quiet, { sampleRate: rate }), src: wav(quiet) },
     ];
   }, []);
@@ -307,7 +307,7 @@ export function Compare() {
         tracks={[tracks[0], tracks[1]]}
         player={player}
         maxHz={1200}
-        regions={[{ start: 0, end: 6.43, label: "第一乐句" }]}
+        regions={[{ start: phrases[0].start, end: phrases[0].end, label: "第一乐句" }]}
       />
     </div>
   );
