@@ -97,18 +97,7 @@ MINA_AUDIO_KEY=/workspace/apps/samaya/model-bin/ca/server.key
 
 工作流沿用 Mina UI 的 OIDC 可信发布方式。在 npm 将可信发布者指向 GitHub 仓库 `eacsu/mina-audio` 的 `publish-npm.yml`。首次发布若还无法配置可信发布者，可在 GitHub Actions 中临时配置有发布权限的 `NPM_TOKEN`，启用可信发布后移除该密钥。
 
-## 本地画廊联调
-
-将 mina-ui、mina-charts 和本库放在同级目录。先在前两个库各自运行 `pnpm install --frozen-lockfile` 和 `pnpm pack:ui`，再在本库执行以下命令。可用 MINA_LIBS 指定三个仓库的父目录绝对路径。
-
-```bash
-bash scripts/prepare-local.sh
-pnpm install --frozen-lockfile
-pnpm pack:ui
-pnpm test
-```
-
-### 标注与回听
+## 标注与回听
 
 所有内置音源均来自 24 kHz 的《斯卡布罗集市》（D 多利亚）。长文件、移调、变速和加噪示例由同一旋律生成。也可以在支持的页面选择本地文件或麦克风。
 
